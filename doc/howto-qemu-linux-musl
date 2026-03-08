@@ -1,0 +1,72 @@
+
+intro
+=====
+
+* use of musl as libc as its more lightweight and easy to handle as glibc
+
+prep
+====
+
+ $ git clone ...
+ $ TOP=$(pwd)
+ $ ls $TOP
+ doc  README
+ $
+ $ mkdir src build run
+ $ mkdir $TOP/run/sysroot
+
+install arm toolchain
+  on arch linux:
+  $ sudo pacman -S aarch64-linux-gnu-binutils aarch64-linux-gnu-gcc aarch64-linux-gnu-gdb
+
+install kernel-headers (I assume they are used the by cross toolchain)
+  on arch linux:
+  $ sudo pacman -S linux-headers
+
+musl
+====
+
+ $ cd ./src/
+ $ git clone git://git.musl-libc.org/musl
+ $ cat ./musl/VERSION
+ 1.2.5
+
+ $ mkdir $TOP/build/musl/
+ $ cd $TOP/build/musl/
+ $ mkdir $TOP/run/musl/
+ $ $TOP/src/musl/configure \
+      ARCH=aarch64 \
+      CROSS_COMPILE=aarch64-linux-gnu- \
+      --prefix=$TOP/build/musl \
+      --target=aarch64-linux-gnu \
+      --exec-prefix=$TOP/run/musl \
+      --disable-shared
+
+ $ make
+ $ make install
+
+busybox
+=======
+
+ $ $TOP/src/
+ $ git clone git://git.busybox.net/busybox -b 1_37_0
+ $ cd ./busybox/
+ # patch below fixes error for make menuconfig: ncurses not found
+ $ git am ../../resources/busybox_0001-Add-missing-int-to-config-test-script.patch
+ # patch below fixes build error: 'TCA_CBQ_MAX' undeclared (first use in this function); did you mean 'TCA_CBS_MAX'?
+ $ patch -p1 < ../../resources/busybox-no-cbq.patch
+ $ make menuconfig
+   # set configs as below:
+      Set       Settings -> Build Options -> Build static binary (no shared libs)
+      Set       Settings -> Build Options -> Cross compiler prefix to aarch64-linux-gnu-
+      Disable   Seetings -> SHA1: Use hardware accelerated instructions if possible
+      Disable   Networking Utilities -> inetd -> Support RPC services
+ # set configs below with echo to be able to use $TOP
+ $ echo CONFIG_SYSROOT="$TOP/run/sysroot" >> .config
+ $ echo CONFIG_EXTRA_CFLAGS="-Wno-undef -Wno-parentheses -Wno-strict-prototypes -specs=$TOP/build/musl/lib/musl-gcc.specs" >> .config
+
+ $ make
+ $ make install
+ # install now to ./_install/
+
+
