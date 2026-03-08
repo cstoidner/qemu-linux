@@ -16,12 +16,19 @@ prep
  $ mkdir $TOP/run/sysroot
 
 install arm toolchain
-  on arch linux:
   $ sudo pacman -S aarch64-linux-gnu-binutils aarch64-linux-gnu-gcc aarch64-linux-gnu-gdb
 
 install kernel-headers (I assume they are used the by cross toolchain)
-  on arch linux:
   $ sudo pacman -S linux-headers
+
+install tools for kernel build:
+  $ sudo pacman -S bc
+
+insyall cpio
+  $ sudo pacman -S cpio
+
+install qemu arm64
+  $ sudo pacman -S qemu-system-aarch64
 
 musl
 ====
@@ -68,5 +75,51 @@ busybox
  $ make
  $ make install
  # install now to ./_install/
+
+kernel
+======
+
+ $ cd $TOP/src 
+ $ wget https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.19.6.tar.xz
+ $ tar xvf linux-6.19.6.tar.xz
+ $ mv linux-6.19.6/ linux
+ $ rm linux-6.19.6.tar.xz
+
+ $ cd ./linux/
+ $ mkdir $TOP/build/linux/
+ $ make ARCH=arm64 O=$TOP/build/linux CROSS_COMPILE=aarch64-linux-gnu- defconfig
+ $ cd $TOP/build/linux/
+ $ make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- menuconfig
+   # set configs as below
+      Set    
+ $ make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+
+minimal filesystem
+==================
+
+ $ mkdir -p $TOP/build/initramfs/
+ $ cd $TOP/build/initramfs/
+ $ mkdir -pv {bin,sbin,etc,proc,sys,usr/{bin,sbin}}
+ $ cp -av $TOP/src/busybox/_install/* .
+ $ cp $TOP/resources/init-script ./init
+ 
+ generate initramsfs
+ $ find . -print0 | cpio --null -ov --format=newc | gzip -9 > $TOP/run/initramfs.cpio.gz
+
+
+boot system
+===========
+
+ $ cd $TOP/
+ $ qemu-system-aarch64 \
+      -kernel ./build/linux/arch/arm64/boot/Image \
+      -initrd ./run/initramfs.cpio.gz \
+      -nographic \
+      -append "console=ttyAMA0 init=/init" \
+      -M virt \
+      -m 2048 \
+      -smp 1 \
+      -cpu cortex-a72
+
 
 
