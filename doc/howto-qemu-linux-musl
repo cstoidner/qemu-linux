@@ -79,6 +79,7 @@ busybox
 kernel
 ======
 
+ $ mkdir $TOP/run/linux/
  $ cd $TOP/src 
  $ wget https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.19.6.tar.xz
  $ tar xvf linux-6.19.6.tar.xz
@@ -89,10 +90,10 @@ kernel
  $ mkdir $TOP/build/linux/
  $ make ARCH=arm64 O=$TOP/build/linux CROSS_COMPILE=aarch64-linux-gnu- defconfig
  $ cd $TOP/build/linux/
- $ make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- menuconfig
-   # set configs as below
-      Set    
  $ make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+
+ $ cp $TOP/build/linux/arch/arm64/boot/Image $TOP/run/linux/
+
 
 minimal filesystem
 ==================
@@ -112,7 +113,7 @@ boot system
 
  $ cd $TOP/
  $ qemu-system-aarch64 \
-      -kernel ./build/linux/arch/arm64/boot/Image \
+      -kernel ./run/linux/Image \
       -initrd ./run/initramfs.cpio.gz \
       -nographic \
       -append "console=ttyAMA0 init=/init" \
@@ -121,5 +122,6 @@ boot system
       -smp 1 \
       -cpu cortex-a72
 
-
+Note: qemu generates internally a DTB and passes it to the kernel. Its possible to dump the dtb with arg "-M virt,dumpdtb=dumpdtb.dtb",
+i.E. add ",dumpdtb=dumpdtb.dtb" to the arg "-M virt" from above.
 
